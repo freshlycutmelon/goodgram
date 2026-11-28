@@ -52,7 +52,11 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
   `/<user>/reels/` is a profile tab (allowed).
 - Search on the mobile site is `/explore/search/`, so ALL mode allows that page only and
   redirects the rest of `/explore/`.
-- The feed relies on `/?variant=following`. If Instagram drops that parameter, the text rules
+- ALL (Everything) mode uses Instagram's normal home page `/`. Do not force
+  `?variant=following` there: that view has no upload (+) button, which the owner needs as a
+  creator. Not-followed content is removed instead by hiding feed posts that show a "Follow"
+  button or a Suggested/Sponsored/Ad label (verified on the phone: both rules fired).
+- FEED and REELS modes still use `/?variant=following`. If Instagram drops that parameter, the text rules
   still hide suggested posts, but the order will be ranked.
 - Text matching is English only.
 - Instagram's mobile site does not render the header (photo, counts, bio, Edit profile) on the
@@ -60,9 +64,10 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
   (`PolarisProfilePageViewInsightsQuery` returns a server error). `goodgram.js` adds a row of
   buttons (Edit profile / Following / Followers) when that header is missing. Other profiles
   render normally.
-- Tested on a real phone: start screen, login, Everything mode, search, own-profile buttons.
-  Not yet checked on a real feed: suggested-post hiding, "all caught up" cut-off, Reels mode
-  filter, single-reel lock.
+- Tested on a real phone: start screen, login, Everything mode, search, own-profile buttons,
+  upload button present, suggested and ad posts hidden in the home feed.
+  Not yet checked: "all caught up" cut-off, Feed mode, Reels mode filter, single-reel lock,
+  actually posting a photo or reel through the upload button.
 - Debugging on the phone: the debug build's WebView can be inspected over USB with
   `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and the DevTools protocol.
 - Writing Kotlin files through a shell heredoc mangles backslashes; use the Write tool.

@@ -120,6 +120,15 @@
     }
   }
 
+  function hasFollowButton(post) {
+    var buttons = post.querySelectorAll('button, [role="button"]');
+    for (var i = 0; i < buttons.length; i++) {
+      var label = buttons[i].textContent;
+      if (label && label.length < 20 && SEL.notFollowedButtons.indexOf(norm(label)) !== -1) return true;
+    }
+    return false;
+  }
+
   function scanPosts() {
     if (!isHomeFeed()) return;
     if (caughtUpMarker && !caughtUpMarker.isConnected) caughtUpMarker = null;
@@ -134,6 +143,9 @@
         hide(post);
         continue;
       }
+
+      // A "Follow" button on a feed post means it is from an account you don't follow.
+      if (!post.hasAttribute('data-gg-hidden') && hasFollowButton(post)) { hide(post); continue; }
 
       /* ---------- 3. reels mode: videos only ---------- */
       if (CFG.mode === 'REELS') {

@@ -15,7 +15,7 @@ When you open the app it asks **"What are you here for?"**
 | **Messages** | Only your chats. |
 | **Feed** | Posts from people you follow, newest first. It ends at "You're all caught up". |
 | **Reels** | A scrollable feed of videos, only from people you follow. |
-| **Everything** | Feed, messages, search and profiles together. |
+| **Everything** | Instagram as usual (stories, upload, messages, search, profiles), minus reels and posts from accounts you don't follow. |
 
 In every mode:
 

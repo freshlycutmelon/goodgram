@@ -19,7 +19,9 @@ enum class Mode(val home: String) {
     DMS("/direct/inbox/"),
     FEED("/?variant=following"),
     REELS("/?variant=following"),
-    ALL("/?variant=following");
+    // Everything = Instagram's normal home page (it has the upload button and stories).
+    // Posts from accounts you don't follow are hidden there by goodgram.js.
+    ALL("/");
 
     val rules: List<Rule> by lazy { buildRules() }
 
@@ -76,7 +78,7 @@ enum class Mode(val home: String) {
                 rules += homeFeedRule()
             }
             ALL -> {
-                rules += homeFeedRule()
+                // Nothing else is restricted.
             }
         }
         return rules

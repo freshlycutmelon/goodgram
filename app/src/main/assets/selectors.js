@@ -18,6 +18,12 @@ window.GG_SELECTORS = {
     'recommended for you', 'sponsored', 'ad'],
 
   /*
+   * A home feed post that shows one of these buttons comes from an account you do not
+   * follow (Instagram only offers "Follow" on accounts you are not following yet).
+   */
+  notFollowedButtons: ['follow'],
+
+  /*
    * Text that marks the end of the following feed. Every post that comes after it
    * (Instagram fills the rest with suggested posts) is hidden.
    */
