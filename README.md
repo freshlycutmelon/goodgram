@@ -22,6 +22,7 @@ In every mode:
 - No Explore page, no Reels tab, no suggested posts, no sponsored posts.
 - Search still works: type a name, open the profile, follow, watch their posts and reels.
 - A single reel does not roll into the next one.
+- The "Use the app" strip is hidden.
 - Everything else is Instagram as it is: stories, profiles, messages, posting, settings.
 - On your own profile, Goodgram adds Edit profile, Following and Followers buttons, because
   Instagram's mobile site sometimes leaves that section out.
@@ -36,8 +37,10 @@ In every mode:
 
 ## Install
 
-Download `goodgram.apk` from the [Releases](../../releases) page, open it on your phone and
-allow installing from that source.
+Open **https://freshlycutmelon.github.io/goodgram** on your Android phone and tap Download.
+Open the downloaded file and allow installing from that source.
+
+The same file is on the [Releases](../../releases) page.
 
 ## Build it yourself
 

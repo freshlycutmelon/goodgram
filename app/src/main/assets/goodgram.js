@@ -201,6 +201,29 @@
     main.insertBefore(bar, main.firstChild);
   }
 
+  /* ---------- "Use the app" strip ---------- */
+
+  // Hides the strip by climbing from its label to the largest ancestor that is still a thin,
+  // full-width row. The height limit means it can never remove a real section of the page.
+  function hideAppBanner() {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      var value = node.nodeValue;
+      if (!value || value.length > 20) continue;
+      if (SEL.appBannerPhrases.indexOf(norm(value)) === -1) continue;
+      var el = node.parentElement;
+      var best = null;
+      while (el && el !== document.body) {
+        var rect = el.getBoundingClientRect();
+        if (rect.height > SEL.appBannerMaxHeight) break;
+        if (rect.height > 0 && rect.width >= window.innerWidth * 0.9) best = el;
+        el = el.parentElement;
+      }
+      if (best) hide(best);
+    }
+  }
+
   /* ---------- scanning ---------- */
 
   var scanQueued = false;
@@ -227,6 +250,7 @@
         }
       }
       scanPosts();
+      hideAppBanner();
     } catch (e) {}
     pendingRoots = [];
     fullScan = false;

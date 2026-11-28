@@ -35,6 +35,11 @@ window.GG_SELECTORS = {
   // How a feed post is recognised as a reel/video (used by Reels mode).
   reelMarkers: 'a[href*="/reel/"], video',
 
+  // The thin "Use the app" strip Instagram shows above the bottom bar.
+  // Only a full-width strip no taller than appBannerMaxHeight pixels is ever hidden.
+  appBannerPhrases: ['use the app', 'open app', 'open the app', 'get the app'],
+  appBannerMaxHeight: 80,
+
   // Buttons added to your own profile when Instagram's site leaves its header out.
   // {profile} is replaced with the profile's address, for example /yourname/
   ownProfileLinks: [

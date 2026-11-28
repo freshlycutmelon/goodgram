@@ -72,6 +72,17 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
   `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and the DevTools protocol.
 - Writing Kotlin files through a shell heredoc mangles backslashes; use the Write tool.
 
+## Publishing
+
+- Download page: `docs/index.html`, served by GitHub Pages from `/docs` on `main`. The support
+  button reads `UPI_ID` at the top of its script; while empty it shows "coming soon".
+- Releases are signed with a keystore kept outside the repo, in the `.goodgram` folder of the
+  owner's Windows user folder (`goodgram-release.jks`, password in the file beside it). The same
+  key is stored as GitHub Actions secrets, so pushing a tag `v*` builds a matching APK. Losing
+  that key means existing installs can no longer be updated.
+- The "Use the app" strip rule (`hideAppBanner`) was written without the phone available and is
+  not yet verified on a device.
+
 ## Planned, not built
 
 - Reels as a pick-first grid instead of a stream (removes the "what's next" surprise).
