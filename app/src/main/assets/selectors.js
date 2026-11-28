@@ -9,31 +9,13 @@
 window.GG_SELECTORS = {
 
   /*
-   * Visible text that marks something to hide.
-   *   phrases   - exact text of the label (case-insensitive, compared after trimming)
-   *   container - the closest ancestor matching this CSS selector is hidden
-   *   climb     - if no such ancestor exists, hide the element this many parents up
+   * Visible text that marks a HOME FEED post to hide.
+   * Only whole posts (the "post" selector below) in the home feed are ever hidden.
+   * Nothing on profiles, search, messages or settings is touched: an earlier, wider
+   * version of this rule removed the whole profile header.
    */
-  textRules: [
-    {
-      // Suggested posts and "Suggested for you" account carousels inside the feed.
-      phrases: ['suggested for you', 'suggested posts', 'suggested', 'suggested reels', 'recommended for you'],
-      container: 'article',
-      climb: 4,
-    },
-    {
-      // Sponsored posts.
-      phrases: ['sponsored', 'ad'],
-      container: 'article',
-      climb: 0,
-    },
-    {
-      // "Open app" / "Use the app" banners.
-      phrases: ['open app', 'use the app', 'get the app', 'open instagram', 'switch to the app'],
-      container: '[role="dialog"], [role="banner"]',
-      climb: 3,
-    },
-  ],
+  feedPostPhrases: ['suggested for you', 'suggested posts', 'suggested', 'suggested reels',
+    'recommended for you', 'sponsored', 'ad'],
 
   /*
    * Text that marks the end of the following feed. Every post that comes after it
@@ -46,6 +28,14 @@ window.GG_SELECTORS = {
 
   // How a feed post is recognised as a reel/video (used by Reels mode).
   reelMarkers: 'a[href*="/reel/"], video',
+
+  // Buttons added to your own profile when Instagram's site leaves its header out.
+  // {profile} is replaced with the profile's address, for example /yourname/
+  ownProfileLinks: [
+    { label: 'Edit profile', href: '/accounts/edit/' },
+    { label: 'Following', href: '{profile}following/' },
+    { label: 'Followers', href: '{profile}followers/' },
+  ],
 
   // A single reel page.
   reelPath: /^\/reel\/([^/]+)/,

@@ -29,16 +29,22 @@ Pushing a tag `v*` makes GitHub Actions build and attach the APK to a release.
   of truth for navigation**: used natively for full page loads and passed as JSON to the page
   script for in-page (pushState) navigation.
 - `BrowserActivity`: WebView setup, injects one script at document start
-  (`__GG_CONFIG` + `selectors.js` + `goodgram.js`), denies camera/mic/location, file picker for
-  uploads, external links open in the system browser.
-- `RequestBlocker`: small list of telemetry URLs answered with an empty 204. Toggle on the start
-  screen. If a rule ever causes login or security prompts, delete the rule.
+  (`__GG_CONFIG` + `selectors.js` + `goodgram.js`), file picker for uploads, external links open
+  in the system browser.
 - `assets/selectors.js`: every phrase/selector used for hiding. **Edit this first when
   Instagram changes its markup.** Never match Instagram's class names (they are random).
 - `assets/goodgram.css`: hiding by link address, per mode via `html[data-gg-mode]`.
-- `assets/goodgram.js`: privacy overrides, navigation gate, text-based hiding, hiding everything
-  after "You're all caught up", Reels-mode filter (feed posts without a `/reel/` link or
-  `<video>` are hidden), and undoing a reel-to-reel change that wasn't caused by a tap.
+- `assets/goodgram.js`: navigation gate, hiding suggested/sponsored posts in the home feed and
+  everything after "You're all caught up", Reels-mode filter (feed posts without a `/reel/` link
+  or `<video>` are hidden), undoing a reel-to-reel change that wasn't caused by a tap, and the
+  own-profile button row.
+
+## Owner's direction (decided 2026-11-29)
+
+Keep Instagram as it is. Only remove the Reels icon/tab and content from accounts the owner
+does not follow. **No tracker blocking and no privacy overrides** (both were built, then removed
+at the owner's request). Hiding must be narrow: only whole `article` posts in the home feed.
+A wider text rule once looked like it broke the profile page; do not bring wide rules back.
 
 ## Things to know
 
@@ -49,8 +55,16 @@ Pushing a tag `v*` makes GitHub Actions build and attach the APK to a release.
 - The feed relies on `/?variant=following`. If Instagram drops that parameter, the text rules
   still hide suggested posts, but the order will be ranked.
 - Text matching is English only.
-- The selectors were written from knowledge of Instagram's mobile site, not yet tuned on a real
-  phone. Expect to adjust `selectors.js` after the first real-device test.
+- Instagram's mobile site does not render the header (photo, counts, bio, Edit profile) on the
+  owner's own profile. This happens with all Goodgram code disabled, so it is Instagram's side
+  (`PolarisProfilePageViewInsightsQuery` returns a server error). `goodgram.js` adds a row of
+  buttons (Edit profile / Following / Followers) when that header is missing. Other profiles
+  render normally.
+- Tested on a real phone: start screen, login, Everything mode, search, own-profile buttons.
+  Not yet checked on a real feed: suggested-post hiding, "all caught up" cut-off, Reels mode
+  filter, single-reel lock.
+- Debugging on the phone: the debug build's WebView can be inspected over USB with
+  `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and the DevTools protocol.
 - Writing Kotlin files through a shell heredoc mangles backslashes; use the Write tool.
 
 ## Planned, not built

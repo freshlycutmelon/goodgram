@@ -22,13 +22,13 @@ In every mode:
 - No Explore page, no Reels tab, no suggested posts, no sponsored posts.
 - Search still works: type a name, open the profile, follow, watch their posts and reels.
 - A single reel does not roll into the next one.
-- Camera, microphone and location requests are always refused. Battery and motion-sensor
-  information is hidden from the page.
-- Optional blocking of tracking requests (switch on the start screen).
+- Everything else is Instagram as it is: stories, profiles, messages, posting, settings.
+- On your own profile, Goodgram adds Edit profile, Following and Followers buttons, because
+  Instagram's mobile site sometimes leaves that section out.
 
 ## What it does not do
 
-- It cannot stop Instagram's servers from seeing what you open, watch and send. It hides the
+- It does not block Instagram's tracking or change what Instagram can see. It hides the
   recommendation system from you; it does not turn it off.
 - It does not use Instagram's private API and never sees your password. You log in on
   Instagram's own page.

@@ -133,19 +133,10 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
-        <Switch
-            android:id="@+id/switch_trackers"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/block_trackers"
-            android:textColor="@color/text"
-            android:textSize="15sp" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="14dp"
             android:text="@string/disclaimer"
             android:textColor="@color/text_dim"
             android:textSize="12sp" />

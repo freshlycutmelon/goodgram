@@ -2,34 +2,26 @@
  * Goodgram page script. Injected into instagram.com before the page's own scripts.
  * Needs window.__GG_CONFIG (from BrowserActivity) and window.GG_SELECTORS (selectors.js).
  *
- * Does four things:
- *   1. privacy: hides battery and motion-sensor APIs from the page
- *   2. gate:    keeps in-page navigation inside the current mode (rules come from Mode.kt)
- *   3. hide:    removes suggested/sponsored content and everything after "all caught up"
- *   4. reels:   Reels mode shows only videos; a single reel can't roll into the next one
+ * Instagram is left as it is, except:
+ *   1. gate:    in-page navigation can't reach the Reels tab or Explore (rules come from Mode.kt)
+ *   2. hide:    suggested/sponsored posts in the home feed, and everything after "all caught up"
+ *   3. reels:   Reels mode shows only videos; a single reel can't roll into the next one
+ *   4. profile: adds Edit profile / Following / Followers buttons when Instagram's site
+ *               leaves the header off your own profile
+ *
+ * Nothing here blocks Instagram's own requests or changes what the page can read.
  */
 (function () {
   'use strict';
   if (window.__GG_LOADED) return;
   window.__GG_LOADED = true;
+  if (window.top !== window) return; // main page only
 
   var CFG = window.__GG_CONFIG || { mode: 'ALL', home: '/', rules: [], css: '' };
   var SEL = window.GG_SELECTORS;
   var RULES = CFG.rules.map(function (r) { return { re: new RegExp(r.pattern), redirect: r.redirect }; });
 
-  /* ---------- 1. privacy ---------- */
-
-  function removeApi(target, name) {
-    try { Object.defineProperty(target, name, { value: undefined, configurable: true, writable: false }); } catch (e) {}
-  }
-  removeApi(Navigator.prototype, 'getBattery');
-  ['DeviceMotionEvent', 'DeviceOrientationEvent', 'AmbientLightSensor', 'Accelerometer', 'Gyroscope',
-    'Magnetometer', 'LinearAccelerationSensor', 'AbsoluteOrientationSensor', 'RelativeOrientationSensor']
-    .forEach(function (name) { removeApi(window, name); });
-
-  if (window.top !== window) return; // the rest only matters in the main page
-
-  /* ---------- 2. gate ---------- */
+  /* ---------- 1. gate ---------- */
 
   function redirectFor(pathAndQuery) {
     for (var i = 0; i < RULES.length; i++) {
@@ -81,14 +73,16 @@
     };
   });
   window.addEventListener('popstate', onUrlChange);
-  setInterval(onUrlChange, 500);
+  setInterval(function () {
+    try { onUrlChange(); ownProfileBar(); } catch (e) {}
+  }, 500);
 
   // The very first page (full load) is already checked natively, but check again in case
   // this script is running without the native gate.
   var first = redirectFor(lastUrl);
   if (first && first !== lastUrl) { go(first); return; }
 
-  /* ---------- 3. hide ---------- */
+  /* ---------- 2. hide ---------- */
 
   function installCss() {
     if (document.getElementById('gg-style')) return;
@@ -103,25 +97,15 @@
 
   function norm(text) { return text.replace(/\s+/g, ' ').trim().toLowerCase(); }
 
-  var phraseToRule = {};
-  SEL.textRules.forEach(function (rule) {
-    rule.phrases.forEach(function (p) { phraseToRule[p] = rule; });
-  });
+  function hide(el) { if (el) el.setAttribute('data-gg-hidden', '1'); }
 
-  function hide(el) { if (el && el !== document.body && el !== document.documentElement) el.setAttribute('data-gg-hidden', '1'); }
-
-  function hideByRule(el, rule) {
-    var box = el.closest(rule.container);
-    if (!box && rule.climb > 0) {
-      box = el;
-      for (var i = 0; i < rule.climb && box.parentElement && box.parentElement !== document.body; i++) box = box.parentElement;
-    }
-    hide(box);
-  }
+  function isHomeFeed() { return location.pathname === '/'; }
 
   var caughtUpMarker = null;
 
+  // Only the home feed is ever modified, and only whole posts inside it.
   function scanText(root) {
+    if (!isHomeFeed()) return;
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     var node;
     while ((node = walker.nextNode())) {
@@ -131,13 +115,10 @@
       if (!text) continue;
       var parent = node.parentElement;
       if (!parent) continue;
-      var rule = phraseToRule[text];
-      if (rule) { hideByRule(parent, rule); continue; }
+      if (SEL.feedPostPhrases.indexOf(text) !== -1) { hide(parent.closest(SEL.post)); continue; }
       if (SEL.caughtUpPhrases.indexOf(text) !== -1) caughtUpMarker = parent;
     }
   }
-
-  function isHomeFeed() { return location.pathname === '/'; }
 
   function scanPosts() {
     if (!isHomeFeed()) return;
@@ -154,7 +135,7 @@
         continue;
       }
 
-      /* ---------- 4. reels mode: videos only ---------- */
+      /* ---------- 3. reels mode: videos only ---------- */
       if (CFG.mode === 'REELS') {
         if (post.querySelector(SEL.reelMarkers)) {
           if (post.getAttribute('data-gg-hidden') === 'photo') post.removeAttribute('data-gg-hidden');
@@ -164,6 +145,51 @@
       }
     }
   }
+
+  /* ---------- 4. own profile buttons ---------- */
+
+  // Instagram's mobile site sometimes renders your own profile without its header
+  // (photo, counts, bio, Edit profile). The pages behind it still work, so link to them.
+  var ownSeenAt = 0;
+  var ownSeenPath = '';
+
+  function ownProfileBar() {
+    var bar = document.getElementById('gg-own-bar');
+    var path = location.pathname;
+    var isProfile = /^\/[^\/]+\/$/.test(path);
+    // The "saved" tab only exists on your own profile.
+    var isOwn = isProfile && document.querySelector('a[href="' + path + 'saved/"]');
+    if (!isOwn) { if (bar) bar.remove(); ownSeenAt = 0; return; }
+
+    // If Instagram did render the header, it has its own following link: do nothing.
+    var real = document.querySelectorAll('a[href="' + path + 'following/"]:not([data-gg])');
+    if (real.length) { if (bar) bar.remove(); return; }
+
+    // Give the page a moment to finish before deciding the header is missing.
+    if (ownSeenPath !== path) { ownSeenPath = path; ownSeenAt = Date.now(); }
+    if (Date.now() - ownSeenAt < 2500) return;
+    if (bar && bar.isConnected && bar.getAttribute('data-path') === path) return;
+    if (bar) bar.remove();
+
+    var main = document.querySelector('main');
+    if (!main) return;
+    bar = document.createElement('div');
+    bar.id = 'gg-own-bar';
+    bar.setAttribute('data-path', path);
+    bar.style.cssText = 'display:flex;gap:8px;padding:12px 16px;';
+    SEL.ownProfileLinks.forEach(function (item) {
+      var a = document.createElement('a');
+      a.setAttribute('data-gg', '1');
+      a.href = item.href.replace('{profile}', path);
+      a.textContent = item.label;
+      a.style.cssText = 'flex:1;text-align:center;padding:9px 4px;border-radius:8px;font-size:14px;' +
+        'font-weight:600;text-decoration:none;color:inherit;background:rgba(128,128,128,0.22);';
+      bar.appendChild(a);
+    });
+    main.insertBefore(bar, main.firstChild);
+  }
+
+  /* ---------- scanning ---------- */
 
   var scanQueued = false;
   var pendingRoots = [];

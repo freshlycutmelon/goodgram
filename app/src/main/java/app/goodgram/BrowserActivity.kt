@@ -17,7 +17,6 @@ import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -37,7 +36,6 @@ class BrowserActivity : Activity() {
     private lateinit var mode: Mode
     private lateinit var webView: WebView
     private lateinit var container: FrameLayout
-    private var blockTrackers = true
     private var injectedAtDocumentStart = false
     private var script = ""
 
@@ -48,7 +46,6 @@ class BrowserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = runCatching { Mode.valueOf(intent.getStringExtra(Mode.EXTRA) ?: "") }.getOrDefault(Mode.ALL)
-        blockTrackers = Prefs.blockTrackers(this)
         script = buildScript()
 
         val root = LinearLayout(this).apply {
@@ -115,7 +112,7 @@ class BrowserActivity : Activity() {
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(webView, false)
+            setAcceptThirdPartyCookies(webView, true)
         }
 
         // Preferred: run our script before any of the page's own scripts.
@@ -144,13 +141,6 @@ class BrowserActivity : Activity() {
 
                 openExternally(uri)
                 return true
-            }
-
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (blockTrackers && RequestBlocker.shouldBlock(request.url.host, request.url.path)) {
-                    return RequestBlocker.emptyResponse()
-                }
-                return null
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
