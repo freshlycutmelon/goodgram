@@ -1,0 +1,36 @@
+/*
+ * Goodgram hiding rules that can be done with plain CSS.
+ * <html> carries data-gg-mode = DMS | FEED | REELS | ALL (set by goodgram.js).
+ * Matching is by link address only, never by Instagram's class names.
+ */
+
+/* The algorithmic Reels tab: gone in every mode. (Profile reel tabs are /<name>/reels/ and stay.) */
+a[href="/reels/"],
+a[href="/reels"],
+a[href^="/reels/"] {
+  display: none !important;
+}
+
+/* Explore: only "Everything" keeps the icon, and there it leads to search. */
+html:not([data-gg-mode="ALL"]) a[href="/explore/"],
+html:not([data-gg-mode="ALL"]) a[href="/explore"] {
+  display: none !important;
+}
+
+/* Hashtag and location pages are discovery feeds. */
+a[href^="/explore/tags/"],
+a[href^="/explore/locations/"],
+a[href^="/explore/people/"] {
+  pointer-events: none !important;
+}
+
+/* Feed and Reels modes: no route into messages. */
+html[data-gg-mode="FEED"] a[href^="/direct/"],
+html[data-gg-mode="REELS"] a[href^="/direct/"] {
+  display: none !important;
+}
+
+/* Anything goodgram.js decided to hide. */
+[data-gg-hidden] {
+  display: none !important;
+}

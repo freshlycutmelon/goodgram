@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Goodgram</string>
+    <string name="start_title">What are you here for?</string>
+    <string name="mode_dms">Messages</string>
+    <string name="mode_dms_sub">Only your chats</string>
+    <string name="mode_feed">Feed</string>
+    <string name="mode_feed_sub">Posts from people you follow</string>
+    <string name="mode_reels">Reels</string>
+    <string name="mode_reels_sub">Videos from people you follow</string>
+    <string name="mode_all">Everything</string>
+    <string name="mode_all_sub">Feed, messages, search and profiles</string>
+    <string name="block_trackers">Block tracking requests</string>
+    <string name="disclaimer">Goodgram is an independent open-source project. It is not affiliated with, endorsed by or connected to Instagram or Meta.</string>
+    <string name="back_to_modes">⌂  Modes</string>
+</resources>
