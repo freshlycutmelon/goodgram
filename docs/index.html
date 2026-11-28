@@ -49,6 +49,19 @@
     letter-spacing: 1px;
   }
 
+  /* The title stays centred; the small phone drawing hangs off its right side. */
+  h1 { position: relative; }
+  h1 span { display: inline-block; }
+  h1 .phone {
+    position: absolute;
+    left: 100%;
+    bottom: 0.06em;
+    margin-left: 0.2em;
+    height: 0.75em;
+    width: auto;
+    opacity: 0.7;
+  }
+
   .tagline {
     margin: 0;
     max-width: 22ch;
@@ -56,18 +69,6 @@
     line-height: 1.25;
     text-wrap: balance;
   }
-
-  /* Small phone drawing that says who the app is for. */
-  .android {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin: 0;
-    font-size: clamp(20px, 5.4vw, 24px);
-    font-weight: 700;
-  }
-  .android svg { width: 34px; height: 56px; flex: none; }
 
   .buttons {
     display: flex;
@@ -179,11 +180,10 @@
   </defs>
 </svg>
 
-<h1 class="doodle">Goodgram</h1>
-<p class="tagline doodle">Instagram, minus the Reels tab and strangers' posts.</p>
-
-<p class="android doodle">
-  <svg viewBox="0 0 34 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+<h1>
+  <span class="doodle">Goodgram</span>
+  <svg class="phone doodle" viewBox="0 0 34 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Android app" focusable="false">
+    <title>Android app</title>
     <!-- phone body -->
     <path d="M8 3.5 C13 2.6 21 2.8 26.5 3.6 C29.6 4.2 31 6 31.2 9 C31.8 21 31.6 35 31 47 C30.8 50.6 29 52.4 26 52.8 C20 53.6 13 53.5 8 52.7 C4.8 52.2 3.2 50.4 3 47 C2.4 35 2.5 21 3.1 9 C3.3 5.8 4.9 4 8 3.5 Z"/>
     <!-- speaker and home line -->
@@ -195,15 +195,15 @@
     <path d="M14.4 26.6 L14.5 26.7 M19.8 26.6 L19.9 26.7"/>
     <path d="M10.6 33.4 C15 33.9 19.4 33.9 23.8 33.4 L23.6 39.6 C19.4 40.2 15 40.2 10.8 39.6 Z"/>
   </svg>
-  <span>Android phones only</span>
-</p>
+</h1>
+<p class="tagline doodle">Instagram, minus the Reels tab and strangers' posts.</p>
 
 <div class="buttons">
   <a class="btn" id="download" href="https://github.com/freshlycutmelon/goodgram/releases/latest/download/goodgram.apk">Download</a>
   <button class="btn small" id="coffee" type="button">Buy me a coffee</button>
 </div>
 
-<p class="note doodle">Free. Not affiliated with Instagram or Meta. <a href="https://github.com/freshlycutmelon/goodgram">Source code</a></p>
+<p class="note doodle">Free, for Android. Not affiliated with Instagram or Meta. <a href="https://github.com/freshlycutmelon/goodgram">Source code</a></p>
 
 <dialog id="support" aria-labelledby="support-title">
   <h2 id="support-title">Buy me a coffee</h2>
