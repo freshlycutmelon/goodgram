@@ -19,7 +19,7 @@ export JAVA_HOME=$(ls -d "/c/Program Files/Eclipse Adoptium"/jdk-17* | head -1)
 "$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Pushing a tag `v*` makes GitHub Actions build and attach the APK to a release.
+Releases are built on this PC and uploaded with `gh release create` (see Publishing).
 
 ## How it works
 
@@ -77,9 +77,16 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
 - Download page: `docs/index.html`, served by GitHub Pages from `/docs` on `main`. The support
   button reads `UPI_ID` at the top of its script; while empty it shows "coming soon".
 - Releases are signed with a keystore kept outside the repo, in the `.goodgram` folder of the
-  owner's Windows user folder (`goodgram-release.jks`, password in the file beside it). The same
-  key is stored as GitHub Actions secrets, so pushing a tag `v*` builds a matching APK. Losing
+  owner's Windows user folder (`goodgram-release.jks`, password in the file beside it). Losing
   that key means existing installs can no longer be updated.
+- Release steps: bump `versionCode`/`versionName` in `app/build.gradle.kts`, set the four
+  `GOODGRAM_KEYSTORE*` / `GOODGRAM_KEY_*` environment variables, run `./gradlew assembleRelease`,
+  copy the APK to `goodgram.apk`, then `gh release create vX.Y.Z goodgram.apk`. The download
+  page always links to the latest release's `goodgram.apk`.
+- `tools/release-workflow.yml` is a ready GitHub Actions build. It is not active: the GitHub
+  login on this PC lacks the `workflow` permission needed to push files under
+  `.github/workflows/`. To use it, run `gh auth refresh -s workflow`, move the file there and add
+  the keystore as secrets.
 - The "Use the app" strip rule (`hideAppBanner`) was written without the phone available and is
   not yet verified on a device.
 
