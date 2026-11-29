@@ -25,6 +25,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -48,6 +49,11 @@ class BrowserActivity : Activity() {
     private var injectedAtDocumentStart = false
     private var script = ""
 
+    // Which login is used (see Account.kt). [profileName] == null means the normal storage.
+    private lateinit var account: Account
+    private var profileName: String? = null
+    private lateinit var cookies: CookieManager
+
     // Swiping through a list (see "swipe" in goodgram.js).
     @Volatile private var sparePath: String? = null // the reel the spare WebView has loaded
     private var swapped = false                     // true once a swipe has switched WebViews
@@ -66,6 +72,11 @@ class BrowserActivity : Activity() {
             if (currentTag == null) { finish(); return }
         }
         gate = currentTag?.gate() ?: mode.gate
+
+        account = AccountStore.get(this, intent.getStringExtra(Account.EXTRA))
+        profileName = account.profile?.takeIf { AccountStore.supported() }
+        cookies = profileName?.let { ProfileStore.getInstance().getOrCreateProfile(it).cookieManager }
+            ?: CookieManager.getInstance()
         script = buildScript()
 
         val root = LinearLayout(this).apply {
@@ -143,7 +154,7 @@ class BrowserActivity : Activity() {
                 Mode.REELS -> getString(R.string.mode_reels)
                 Mode.ALL -> getString(R.string.mode_all)
                 Mode.TAG -> currentTag?.name ?: ""
-            }
+            } + if (AccountStore.all(this@BrowserActivity).size > 1) "  ·  " + account.name else ""
             setTextColor(getColor(R.color.text_dim))
             textSize = 13f
             gravity = Gravity.CENTER_VERTICAL
@@ -158,6 +169,8 @@ class BrowserActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun newWebView(): WebView {
         val view = WebView(this)
+        // Must be the first thing done with a new WebView: which account's storage it uses.
+        profileName?.let { WebViewCompat.setProfile(view, it) }
         view.setBackgroundColor(Color.BLACK)
         with(view.settings) {
             javaScriptEnabled = true
@@ -171,7 +184,7 @@ class BrowserActivity : Activity() {
             userAgentString = userAgentString.replace("; wv", "").replace(Regex("Version/\\S+\\s"), "")
         }
 
-        CookieManager.getInstance().apply {
+        cookies.apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
@@ -217,7 +230,7 @@ class BrowserActivity : Activity() {
                     clearHistoryWhenLoaded = false
                     view.clearHistory()
                 }
-                CookieManager.getInstance().flush()
+                cookies.flush()
             }
         }
 
@@ -407,7 +420,7 @@ class BrowserActivity : Activity() {
         super.onPause()
         webView.onPause()
         spare?.onPause()
-        CookieManager.getInstance().flush()
+        cookies.flush()
     }
 
     override fun onResume() {

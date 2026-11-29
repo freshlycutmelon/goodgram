@@ -33,6 +33,16 @@
     <string name="tag_need_content">Add at least one person, or switch on reels from people you don\'t follow.</string>
     <string name="tag_skipped">Not usernames, left out: %1$s</string>
     <string name="tag_no_people">No people yet</string>
+    <string name="account_add">+  Add account</string>
+    <string name="account_default_name">Account %1$d</string>
+    <string name="account_add_title">Add an account</string>
+    <string name="account_add_help">Give it a name you will recognise. Then open any mode and log in on Instagram\'s page. Each account keeps its own login.</string>
+    <string name="account_add_yes">Add</string>
+    <string name="account_added">Added. Open any mode and log in.</string>
+    <string name="account_edit_title">Account name</string>
+    <string name="account_remove">Remove</string>
+    <string name="account_remove_confirm">Remove \"%1$s\" from Goodgram? Its login is deleted from this phone. The Instagram account itself is not touched.</string>
+    <string name="accounts_hint">Tap an account to switch. Hold one to rename or remove it.</string>
     <string name="disclaimer">Goodgram is an independent open-source project. It is not affiliated with, endorsed by or connected to Instagram or Meta.</string>
     <string name="back_to_modes">⌂  Modes</string>
 </resources>

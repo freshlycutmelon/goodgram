@@ -35,6 +35,18 @@ Releases are built on this PC and uploaded with `gh release create` (see Publish
   `/explore/search/keyword/?q=...` and `/explore/tags/`. Everything else goes back to the tag's
   first page. `BrowserActivity` shows a row of buttons (one per person = their `/<user>/reels/`
   tab, one 🔎 for the topic). `TagEditActivity` is the add/edit screen.
+- `Account.kt`: several Instagram logins (built 2026-11-29). Each account is a separate
+  WebView profile (`ProfileStore`, `WebViewCompat.setProfile`, own cookies and site data); the
+  first account (empty id) is the default storage, so an existing login is kept. The start
+  screen shows one button per account (tap = switch, hold = rename/remove) and passes the
+  chosen account to `BrowserActivity`, which must call `setProfile` before anything else on a
+  new WebView and use that profile's `CookieManager`. Needs `WebViewFeature.MULTI_PROFILE`;
+  without it the account row is hidden. A removed account's profile can only be deleted when
+  it is not loaded, so `AccountStore.finishRemovals` retries at the next app start. Tags are
+  shared by all accounts. The user logs in on Instagram's own page; the app never handles
+  credentials. On the phone: the row shows, adding an account works, and the new account
+  opened Instagram logged out. Not checked by me: that Account 1 stays logged in after
+  switching back, rename, and remove.
 - `BrowserActivity`: WebView setup, injects one script at document start
   (`__GG_CONFIG` + `selectors.js` + `goodgram.js`), file picker for uploads, external links open
   in the system browser.
