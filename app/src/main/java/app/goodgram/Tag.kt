@@ -28,6 +28,9 @@ data class Tag(
 
     fun gate(): Gate {
         val rules = Mode.commonRules(home).toMutableList()
+        // Swiping on from one reel can show the next one as /reels/<id>/. Allow that single-reel
+        // address here (before the Reels-tab block); the bare /reels/ tab stays blocked.
+        rules.add(1, Rule("^/reels/[A-Za-z0-9_-]+/?(\\?|$)", null))
         if (hasTopic) {
             rules += Rule("^/explore/search/keyword(/|\\?|$)", null)
             rules += Rule("^/explore/tags/", null)

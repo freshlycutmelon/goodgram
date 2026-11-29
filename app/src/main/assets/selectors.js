@@ -48,6 +48,11 @@ window.GG_SELECTORS = {
     { label: 'Followers', href: '{profile}followers/' },
   ],
 
-  // A single reel page.
-  reelPath: /^\/reel\/([^/]+)/,
+  // A single reel page (/reels/<id>/ is the same reel shown while swiping).
+  reelPath: /^\/reels?\/([^/]+)/,
+
+  // Inside a tag, a reel's maker is found by a profile link like /name/ next to the video.
+  // These one-part addresses are pages, not people.
+  profilePath: /^\/([A-Za-z0-9._]{1,30})\/$/,
+  notProfiles: ['reels', 'reel', 'explore', 'direct', 'accounts', 'stories', 'p', 'tv'],
 };

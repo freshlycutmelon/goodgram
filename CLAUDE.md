@@ -55,8 +55,12 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
 
 Tags (decided 2026-11-29, public for everyone): inside a tag you see only the people you picked,
 followed or not. A per-tag switch "Also show reels from people I don't follow" opens Instagram's
-search for chosen words, so Instagram picks those reels. That is opt-in per tag; the single-reel
-lock still applies, so each reel is picked from a grid and does not roll into the next.
+search for chosen words, so Instagram picks those reels. That is opt-in per tag.
+Full-screen swiping from reel to reel is allowed inside tags (the owner asked for it; every other
+mode keeps the single-reel lock). In a tag without topic reels, `goodgram.js` reads the maker of
+the reel swiped to (profile link next to the video nearest the screen centre) and sends a reel
+by someone outside the tag back to the previous one. Tags also allow `/reels/<id>/` (a single
+reel while swiping); the bare `/reels/` tab stays blocked. Not yet checked on the phone.
 
 ## Things to know
 

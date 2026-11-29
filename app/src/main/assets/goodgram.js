@@ -6,6 +6,8 @@
  *   1. gate:    in-page navigation can't reach the Reels tab or Explore (rules come from Mode.kt)
  *   2. hide:    suggested/sponsored posts in the home feed, and everything after "all caught up"
  *   3. reels:   Reels mode shows only videos; a single reel can't roll into the next one
+ *               (inside a tag swiping is allowed, limited to the tag's people unless the
+ *               tag has topic reels switched on)
  *   4. profile: adds Edit profile / Following / Followers buttons when Instagram's site
  *               leaves the header off your own profile
  *
@@ -53,15 +55,61 @@
     var target = redirectFor(url);
     if (target && target !== url) { go(target); return; }
 
-    // A reel that changes to a different reel without a tap is auto-advance/swipe: undo it.
+    // A reel that changes to a different reel without a tap is auto-advance/swipe.
     var was = previous.match(SEL.reelPath);
     var is = location.pathname.match(SEL.reelPath);
     if (was && is && was[1] !== is[1] && Date.now() - lastClick > 1200) {
-      lastUrl = previous;
-      go(previous);
-      return;
+      if (CFG.mode === 'TAG') {
+        // Tags allow swiping. With topic reels switched on, Instagram picks the next reel by
+        // the owner's choice; otherwise a reel by someone outside the tag is sent back.
+        if (!CFG.tagTopic) checkReelAuthor(url, previous);
+      } else {
+        lastUrl = previous;
+        go(previous);
+        return;
+      }
     }
     scheduleScan(true);
+  }
+
+  /* ---------- tags: who made the reel on screen ---------- */
+
+  // The username of the reel in the middle of the screen, or null if it can't be told.
+  // Starts at the video nearest the centre and looks for a profile link inside that one
+  // reel's box (never wider than about one screen, so the bottom bar isn't reached).
+  function reelAuthorOnScreen() {
+    var videos = document.querySelectorAll('video');
+    var mid = window.innerHeight / 2, best = null, bestDist = Infinity;
+    for (var i = 0; i < videos.length; i++) {
+      var r = videos[i].getBoundingClientRect();
+      if (r.height === 0) continue;
+      var d = Math.abs((r.top + r.bottom) / 2 - mid);
+      if (d < bestDist) { bestDist = d; best = videos[i]; }
+    }
+    var el = best;
+    while (el && el !== document.body) {
+      if (el.getBoundingClientRect().height > window.innerHeight * 1.2) break;
+      var links = el.querySelectorAll('a[href]');
+      for (var j = 0; j < links.length; j++) {
+        var m = links[j].getAttribute('href').match(SEL.profilePath);
+        if (m && SEL.notProfiles.indexOf(m[1]) === -1) return m[1].toLowerCase();
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function checkReelAuthor(url, fallback) {
+    var tries = 0;
+    (function attempt() {
+      if (location.pathname + location.search !== url) return; // already swiped on
+      var author = reelAuthorOnScreen();
+      if (author) {
+        if ((CFG.tagPeople || []).indexOf(author) === -1) { lastUrl = fallback; go(fallback); }
+        return;
+      }
+      if (++tries < 5) setTimeout(attempt, 600);
+    })();
   }
 
   ['pushState', 'replaceState'].forEach(function (name) {
