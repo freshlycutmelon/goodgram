@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -32,16 +33,26 @@ import org.json.JSONObject
  * Shows instagram.com inside a WebView, locked to one [Mode].
  * - Full page loads are checked in shouldOverrideUrlLoading.
  * - In-page navigation and all hiding is done by assets/goodgram.js (see CLAUDE.md).
+ * - While you swipe through a list of reels, a second WebView ([spare]) opens the next reel's
+ *   page ahead of time so the swipe shows it at once. The spare is kept INVISIBLE, which makes
+ *   its page a hidden one (like a background browser tab): nothing in it plays until shown.
  */
 class BrowserActivity : Activity() {
 
     private lateinit var mode: Mode
     private var currentTag: Tag? = null
     private lateinit var gate: Gate
-    private lateinit var webView: WebView
+    private lateinit var webView: WebView   // the one on screen
+    private var spare: WebView? = null      // holds the next reel, behind [webView]
     private lateinit var container: FrameLayout
     private var injectedAtDocumentStart = false
     private var script = ""
+
+    // Swiping through a list (see "swipe" in goodgram.js).
+    @Volatile private var sparePath: String? = null // the reel the spare WebView has loaded
+    private var swapped = false                     // true once a swipe has switched WebViews
+    private var listPage: String? = null            // the grid/feed the list came from
+    private var clearHistoryWhenLoaded = false
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var customView: View? = null
@@ -65,13 +76,11 @@ class BrowserActivity : Activity() {
         currentTag?.let { root.addView(buildTagRow(it), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))) }
 
         container = FrameLayout(this)
-        webView = WebView(this)
+        webView = newWebView()
         container.addView(webView, FrameLayout.LayoutParams(-1, -1))
         root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         Insets.padForSystemBars(root)
-
-        configureWebView()
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(Mode.ORIGIN + gate.home)
@@ -93,7 +102,7 @@ class BrowserActivity : Activity() {
                 textSize = 14f
                 gravity = Gravity.CENTER
                 setPadding(dp(14), 0, dp(14), 0)
-                setOnClickListener { select(this); webView.loadUrl(Mode.ORIGIN + path) }
+                setOnClickListener { select(this); leaveList(); webView.loadUrl(Mode.ORIGIN + path) }
             }
             chips += chip
             row.addView(chip, LinearLayout.LayoutParams(-2, dp(32)).apply { marginEnd = dp(8) })
@@ -145,10 +154,12 @@ class BrowserActivity : Activity() {
         return bar
     }
 
+    /** Both WebViews (the one on screen and the spare) are set up exactly the same way. */
     @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWebView() {
-        webView.setBackgroundColor(Color.BLACK)
-        with(webView.settings) {
+    private fun newWebView(): WebView {
+        val view = WebView(this)
+        view.setBackgroundColor(Color.BLACK)
+        with(view.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
@@ -162,18 +173,21 @@ class BrowserActivity : Activity() {
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(webView, true)
+            setAcceptThirdPartyCookies(view, true)
         }
+
+        // Lets goodgram.js ask for the next reel to be opened ahead of time. Nothing else.
+        view.addJavascriptInterface(Bridge(view), "GGNative")
 
         // Preferred: run our script before any of the page's own scripts.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(
-                webView, script, setOf("https://www.instagram.com", "https://instagram.com")
+                view, script, setOf("https://www.instagram.com", "https://instagram.com")
             )
             injectedAtDocumentStart = true
         }
 
-        webView.webViewClient = object : WebViewClient() {
+        view.webViewClient = object : WebViewClient() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
@@ -189,7 +203,7 @@ class BrowserActivity : Activity() {
                 // Facebook pages are only needed for "log in with Facebook".
                 if (host == "www.facebook.com" || host == "m.facebook.com") return false
 
-                openExternally(uri)
+                if (view === webView) openExternally(uri)
                 return true
             }
 
@@ -199,11 +213,15 @@ class BrowserActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!injectedAtDocumentStart && isInstagramUrl(url)) view.evaluateJavascript(script, null)
+                if (view === webView && clearHistoryWhenLoaded) {
+                    clearHistoryWhenLoaded = false
+                    view.clearHistory()
+                }
                 CookieManager.getInstance().flush()
             }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
+        view.webChromeClient = object : WebChromeClient() {
 
             // Photo/video picker for posting. This is the only device access the app allows.
             override fun onShowFileChooser(
@@ -246,6 +264,75 @@ class BrowserActivity : Activity() {
                 webView.visibility = View.VISIBLE
             }
         }
+        return view
+    }
+
+    /* ---------- swiping through a list: the next reel is opened ahead of time ---------- */
+
+    /**
+     * What goodgram.js may ask for. Each WebView gets its own Bridge, so a request is only
+     * honoured when it comes from the WebView that is on screen. Only single reel/post
+     * addresses that the current mode allows are ever loaded.
+     */
+    private inner class Bridge(private val owner: WebView) {
+
+        /** True when this page is the one on screen (a page loaded ahead of time stays quiet). */
+        @JavascriptInterface
+        fun isFront(): Boolean = owner === webView
+
+        /** Open [path] (the next reel in the list) in the hidden spare WebView. */
+        @JavascriptInterface
+        fun preload(path: String?, fromPage: String?) {
+            if (path == null || !isAllowedItem(path)) return
+            runOnUiThread {
+                if (owner !== webView || isDestroyed) return@runOnUiThread
+                if (fromPage != null && fromPage.startsWith("/") && gate.redirectFor(fromPage) == null) listPage = fromPage
+                if (sparePath == path) return@runOnUiThread
+                val view = spare ?: newWebView().also {
+                    spare = it
+                    it.visibility = View.INVISIBLE
+                    container.addView(it, 0, FrameLayout.LayoutParams(-1, -1)) // index 0 = behind
+                }
+                sparePath = path
+                view.loadUrl(Mode.ORIGIN + path + PRELOAD_MARK)
+            }
+        }
+
+        /** The user swiped to [path]. Returns true if it was loaded ahead and is now shown. */
+        @JavascriptInterface
+        fun advance(path: String?): Boolean {
+            if (path == null || sparePath != path || owner !== webView || customView != null) return false
+            runOnUiThread {
+                // If anything changed in between, fall back to opening the reel the plain way.
+                if (owner === webView && sparePath == path) swapToSpare()
+                else if (isAllowedItem(path)) owner.loadUrl(Mode.ORIGIN + path)
+            }
+            return true
+        }
+    }
+
+    private fun isAllowedItem(path: String) = ITEM_PATH.matches(path) && gate.redirectFor(path) == null
+
+    private fun swapToSpare() {
+        val next = spare ?: return
+        val old = webView
+        next.visibility = View.VISIBLE
+        next.bringToFront()
+        webView = next
+        spare = old
+        sparePath = null
+        swapped = true
+        next.evaluateJavascript("window.__ggActivate && window.__ggActivate()", null)
+        // The reel that was on screen is dropped at once, so it cannot keep playing behind.
+        old.visibility = View.INVISIBLE
+        old.loadUrl("about:blank")
+    }
+
+    /** Stop using the spare (leaving the list): whatever it holds is dropped. */
+    private fun leaveList() {
+        sparePath = null
+        swapped = false
+        spare?.loadUrl("about:blank")
     }
 
     /** Config + CSS + selectors + logic, concatenated into one script. */
@@ -255,6 +342,7 @@ class BrowserActivity : Activity() {
             .put("home", gate.home)
             .put("rules", gate.rulesJson())
             .put("css", asset("goodgram.css"))
+            .put("session", SESSION)
         return "window.__GG_CONFIG = $config;\n" + asset("selectors.js") + "\n" + asset("goodgram.js")
     }
 
@@ -297,6 +385,14 @@ class BrowserActivity : Activity() {
     override fun onBackPressed() {
         when {
             customView != null -> webView.webChromeClient?.onHideCustomView()
+            // After swiping through reels the WebViews have swapped places, so their own
+            // history no longer leads back: go straight to the grid or feed the list came from.
+            swapped -> {
+                val page = listPage ?: gate.home
+                leaveList()
+                clearHistoryWhenLoaded = true
+                webView.loadUrl(Mode.ORIGIN + page)
+            }
             webView.canGoBack() -> webView.goBack()
             else -> finish()
         }
@@ -310,18 +406,21 @@ class BrowserActivity : Activity() {
     override fun onPause() {
         super.onPause()
         webView.onPause()
+        spare?.onPause()
         CookieManager.getInstance().flush()
     }
 
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        spare?.onResume()
     }
 
     override fun onDestroy() {
         if (::webView.isInitialized) { // not set if a deleted tag was opened
             container.removeAllViews()
             webView.destroy()
+            spare?.destroy()
         }
         super.onDestroy()
     }
@@ -330,5 +429,14 @@ class BrowserActivity : Activity() {
 
     private companion object {
         const val REQUEST_FILE = 1001
+
+        // Changes every time the app is started; goodgram.js uses it to forget the sound choice.
+        val SESSION = System.currentTimeMillis().toString()
+
+        // Added to the address of a page opened ahead of time, so goodgram.js keeps it quiet.
+        const val PRELOAD_MARK = "#gg-preload"
+
+        // One reel or post: /reel/<id>/, /p/<id>/ or the same with a username in front.
+        val ITEM_PATH = Regex("^/([A-Za-z0-9._]+/)?(p|reel)/[A-Za-z0-9_-]+/?$")
     }
 }

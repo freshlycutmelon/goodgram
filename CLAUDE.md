@@ -60,7 +60,7 @@ search for chosen words, so Instagram picks those reels. That is opt-in per tag.
 Swiping (decided 2026-11-29): the owner wants to scroll from reel to reel in every mode, but
 never into strangers' reels. Instagram's website has no such scrolling (one reel per page; the
 only stream is the blocked `/reels/` tab), so `goodgram.js` does it: while you are on a grid or
-feed it keeps the list of reel/post links seen there (`sessionStorage` key `gg-list`, hidden
+feed it keeps the list of reel/post links seen there (`localStorage` key `gg-list`, hidden
 posts left out), and on a reel/post page a swipe up/down that starts on the video or photo
 opens the next/previous one from that list with `location.replace` (a full page load, so Back
 returns to the grid). A first attempt that only lifted the single-reel lock inside tags did
@@ -73,17 +73,32 @@ swipes were unrelated strangers and 1 was an ad (the owner got chess and cyberse
 a fitness tag). The owner chose the list swipe for topic tags too. `/reels/` is blocked
 everywhere again; do not bring the viewer back.
 
-Tried and dropped (2026-11-29): preloading the next reel in a second, hidden WebView and
-swapping the two on a swipe. It was published untested and broke on the owner's phone: no
-swiping back, every reel muted, playback stuck after a few reels. Removed the same day. Do not
-publish swipe changes without running them on the phone first.
+Preloading (2026-11-29, second version, checked on the phone): `BrowserActivity` keeps a
+second WebView ("spare", `View.INVISIBLE`) behind the visible one. The page script talks to the
+app through `window.GGNative` (`isFront`, `preload`, `advance`). One second after a reel opens
+(`preloadDelay`), the script asks the app to load the next reel of the list in the spare, with
+`#gg-preload` on the address; that page is "held" (no hint, no preload request, no sound
+click). On a swipe up, `advance` makes the spare visible and in front, calls `__ggActivate`
+on it (restart the video from 0, apply the sound choice, ask for the next preload) and loads
+`about:blank` in the old one so it cannot keep playing. Swipe down, or a next reel that is not
+preloaded, still uses `location.replace`. `preload` only accepts single reel/post addresses
+the gate allows. Because the two WebViews must share them, the list (`gg-list`) and the sound
+choice (`gg-sound`, stamped with the app-start time so it is forgotten on restart) live in
+`localStorage`. Back after a swap reloads the grid the list came from.
+Known: the held page still counts as visible to Chromium, so its video plays muted while it
+waits (some extra data and battery). Do not "fix" that by pausing it from the script: the
+first version did (a 150 ms pause/mute loop plus keeping the old page alive) and on the
+owner's phone that gave no swiping back, muted reels and stuck playback. That version was
+published untested; **never publish swipe changes without running them on the phone.**
+Phone test: 8 swipes up (each shown within 1 s, sound on, from the start), 3 quick swipes,
+3 down, up again, Back to grid, Back to start screen.
 
 Swipe details, checked on the phone in a topic tag (2026-11-29): a swipe that starts on the
 video or photo always counts; one that starts elsewhere counts only when the page has less
 than `swipeRoom` px left to scroll that way (short videos leave most of the screen empty, and
 swipes there were being ignored). Sound: every reel is a fresh page and Instagram starts it
 muted, so `goodgram.js` remembers the user's last tap on Instagram's sound button
-(`sessionStorage` key `gg-sound`) and clicks that same button on the next reel. This only
+(key `gg-sound`) and clicks that same button on the next reel. This only
 changes local playback; it is not an Instagram action. Up, down, Back and sound carrying over
 all worked across 6 reels.
 

@@ -62,6 +62,11 @@ window.GG_SELECTORS = {
   // A swipe that starts off the reel counts only if the page can scroll less than this (px).
   swipeRoom: 160,
 
+  // BrowserActivity adds this to the address of a reel it opens ahead of time.
+  preloadMark: '#gg-preload',
+  // How long a reel has been open before the next one is opened ahead of time (ms).
+  preloadDelay: 1000,
+
   // Instagram's sound button on a reel: the icon inside it says which state it is in.
   soundOffIcon: 'svg[aria-label="Audio is muted"]',
   soundOnIcon: 'svg[aria-label="Audio is playing"]',

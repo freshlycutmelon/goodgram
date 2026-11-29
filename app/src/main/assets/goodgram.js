@@ -76,6 +76,35 @@
   // a tag's search grid, a chat) and a swipe up or down on the picture opens the next or
   // previous one from that list. Nothing outside that list is ever opened.
 
+  // To make the swipe feel instant, the app opens the next reel's page ahead of time in a
+  // second, invisible WebView (window.GGNative, see BrowserActivity). That page is "held":
+  // it does nothing of its own until the swipe that shows it.
+  var NATIVE = window.GGNative;
+  var held = false;
+  if (location.hash === SEL.preloadMark) {
+    try { held = !!NATIVE && !NATIVE.isFront(); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+  }
+
+  // Called by the app when a swipe brings this page on screen.
+  window.__ggActivate = function () {
+    held = false;
+    announced = '';
+    soundDoneFor = '';
+    // The reel has been playing silently while it waited: start it from the beginning.
+    try {
+      var videos = document.querySelectorAll('video');
+      for (var i = 0; i < videos.length; i++) {
+        if (videos[i].getBoundingClientRect().height < 150) continue;
+        videos[i].currentTime = 0;
+        if (videos[i].paused) { var p = videos[i].play(); if (p && p.catch) p.catch(function () {}); }
+        break;
+      }
+    } catch (e) {}
+    try { announcePosition(); applySound(); } catch (e) {}
+  };
+
+  // Kept in localStorage (not sessionStorage) because both WebViews must see the same list.
   var LIST_KEY = 'gg-list';
   var listStore; // { page: where the list was collected, items: [paths] }
 
@@ -85,7 +114,7 @@
 
   function getStore() {
     if (listStore === undefined) {
-      try { listStore = JSON.parse(sessionStorage.getItem(LIST_KEY)); } catch (e) { listStore = null; }
+      try { listStore = JSON.parse(localStorage.getItem(LIST_KEY)); } catch (e) { listStore = null; }
       if (!listStore || !listStore.items) listStore = null;
     }
     return listStore;
@@ -93,7 +122,7 @@
 
   function setStore(store) {
     listStore = store;
-    try { sessionStorage.setItem(LIST_KEY, JSON.stringify(store)); } catch (e) {}
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(store)); } catch (e) {}
   }
 
   // Adds this page's reels and posts to the list, in the order they were first seen.
@@ -175,6 +204,8 @@
     var next = store.items[i + direction];
     if (!next) { note(direction > 0 ? SEL.swipeEnd : SEL.swipeStart); return; }
     lastClick = Date.now();
+    // If the app already opened the next reel ahead of time, it just switches to it.
+    if (direction > 0 && NATIVE) { try { if (NATIVE.advance(next)) return; } catch (e) {} }
     note((i + direction + 1) + ' / ' + store.items.length);
     location.replace(next); // replace, so Back returns to the grid, not through every reel
   }
@@ -208,7 +239,7 @@
   }, { capture: true, passive: true });
 
   // Sound. Every reel is a fresh page, and Instagram starts each one muted. Goodgram remembers
-  // whether you last turned sound on or off (until the app is closed) and presses Instagram's
+  // whether you last turned sound on or off (until the app is restarted) and presses Instagram's
   // own sound button for you on the next reel, so you only have to do it once.
   var SOUND_KEY = 'gg-sound';
 
@@ -224,17 +255,17 @@
     if (!button || !button.querySelector || !button.querySelector(SEL.soundOffIcon + ',' + SEL.soundOnIcon)) return;
     setTimeout(function () {
       var on = !!document.querySelector(SEL.soundOnIcon);
-      try { sessionStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) {}
+      try { localStorage.setItem(SOUND_KEY, (on ? 'on' : 'off') + ':' + CFG.session); } catch (e) {}
     }, 400);
   }
 
   var soundDoneFor = '';
   function applySound() {
     var path = location.pathname;
-    if (soundDoneFor === path) return;
+    if (held || soundDoneFor === path) return;
     var want = null;
-    try { want = sessionStorage.getItem(SOUND_KEY); } catch (e) {}
-    if (want !== 'on') { soundDoneFor = path; return; }
+    try { want = localStorage.getItem(SOUND_KEY); } catch (e) {}
+    if (want !== 'on:' + CFG.session) { soundDoneFor = path; return; }
     var button = soundButton(true);
     if (!button) return; // the player is not there yet; the next scan tries again
     soundDoneFor = path;
@@ -247,12 +278,21 @@
   var announced = '';
   function announcePosition() {
     var path = location.pathname;
-    if (announced === path) return;
+    if (held || announced === path) return;
     var store = getStore();
     var i = indexInList(store, itemId(path));
     if (i === -1 || !document.body) return;
     announced = path;
     note((i + 1) + ' / ' + store.items.length + SEL.swipeHint);
+
+    // Ask the app to open the next reel ahead of time, once this one has had a moment to load.
+    var next = store.items[i + 1];
+    if (next && NATIVE) {
+      setTimeout(function () {
+        if (held || location.pathname !== path) return;
+        try { NATIVE.preload(next, store.page); } catch (e) {}
+      }, SEL.preloadDelay);
+    }
   }
 
   ['pushState', 'replaceState'].forEach(function (name) {
