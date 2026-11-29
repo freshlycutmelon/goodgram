@@ -43,8 +43,8 @@ Releases are built on this PC and uploaded with `gh release create` (see Publish
 - `assets/goodgram.css`: hiding by link address, per mode via `html[data-gg-mode]`.
 - `assets/goodgram.js`: navigation gate, hiding suggested/sponsored posts in the home feed and
   everything after "You're all caught up", Reels-mode filter (feed posts without a `/reel/` link
-  or `<video>` are hidden), undoing a reel-to-reel change that wasn't caused by a tap, and the
-  own-profile button row.
+  or `<video>` are hidden), undoing a reel-to-reel change that wasn't caused by a tap, Goodgram's
+  own swipe between reels (see Swiping below), and the own-profile button row.
 
 ## Owner's direction (decided 2026-11-29)
 
@@ -56,16 +56,22 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
 Tags (decided 2026-11-29, public for everyone): inside a tag you see only the people you picked,
 followed or not. A per-tag switch "Also show reels from people I don't follow" opens Instagram's
 search for chosen words, so Instagram picks those reels. That is opt-in per tag.
-Full-screen swiping from reel to reel is allowed inside tags (the owner asked for it; every other
-mode keeps the single-reel lock). In a tag without topic reels, `goodgram.js` reads the maker of
-the reel swiped to (profile link next to the video nearest the screen centre) and sends a reel
-by someone outside the tag back to the previous one. Tags also allow `/reels/<id>/` (a single
-reel while swiping); the bare `/reels/` tab stays blocked. Not yet checked on the phone.
+
+Swiping (decided 2026-11-29): the owner wants to scroll from reel to reel in every mode, but
+never into strangers' reels. Instagram's website has no such scrolling (one reel per page; the
+only stream is the blocked `/reels/` tab), so `goodgram.js` does it: while you are on a grid or
+feed it keeps the list of reel/post links seen there (`sessionStorage` key `gg-list`, hidden
+posts left out), and on a reel/post page a swipe up/down that starts on the video or photo
+opens the next/previous one from that list with `location.replace` (a full page load, so Back
+returns to the grid). A first attempt that only lifted the single-reel lock inside tags did
+nothing on the phone and was removed. Logic was tested against a fake page only; not yet
+checked on the phone.
 
 ## Things to know
 
 - `/reels/...` is the algorithmic tab (blocked); `/reel/<id>/` is one reel (allowed);
-  `/<user>/reels/` is a profile tab (allowed).
+  `/<user>/reels/` is a profile tab (allowed). Instagram may also write one reel or post as
+  `/<user>/reel/<id>/` or `/<user>/p/<id>/`; the rules and patterns accept both forms.
 - Search on the mobile site is `/explore/search/`, so ALL mode allows that page only and
   redirects the rest of `/explore/`.
 - ALL (Everything) mode uses Instagram's normal home page `/`. Do not force
@@ -116,6 +122,5 @@ reel while swiping); the bare `/reels/` tab stays blocked. Not yet checked on th
 
 ## Planned, not built
 
-- Reels as a pick-first grid instead of a stream (removes the "what's next" surprise).
 - "Add to tag" button on a profile page, so usernames don't have to be typed.
 - Time budgets, hiding like counts, grayscale.

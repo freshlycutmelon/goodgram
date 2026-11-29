@@ -48,11 +48,15 @@ window.GG_SELECTORS = {
     { label: 'Followers', href: '{profile}followers/' },
   ],
 
-  // A single reel page (/reels/<id>/ is the same reel shown while swiping).
-  reelPath: /^\/reels?\/([^/]+)/,
+  // A single reel page: /reel/<id>/ or /<name>/reel/<id>/.
+  reelPath: /^\/(?:[A-Za-z0-9._]+\/)?reel\/([^/]+)/,
 
-  // Inside a tag, a reel's maker is found by a profile link like /name/ next to the video.
-  // These one-part addresses are pages, not people.
-  profilePath: /^\/([A-Za-z0-9._]{1,30})\/$/,
-  notProfiles: ['reels', 'reel', 'explore', 'direct', 'accounts', 'stories', 'p', 'tv'],
+  // Swiping: a page that shows one reel or one post, and the links that lead to such pages.
+  itemPath: /^\/(?:[A-Za-z0-9._]+\/)?(?:reel|p)\/([A-Za-z0-9_-]+)/,
+  itemLinks: 'a[href*="/reel/"], a[href*="/p/"]',
+  // What a swipe has to start on to count (the reel or photo, not the caption or comments).
+  swipeMedia: 'video, main img, article img',
+  swipeHint: '  ·  swipe up for next',
+  swipeEnd: 'End of the list. Go back to load more.',
+  swipeStart: 'This is the first one.',
 };

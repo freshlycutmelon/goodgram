@@ -26,7 +26,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -256,8 +255,6 @@ class BrowserActivity : Activity() {
             .put("home", gate.home)
             .put("rules", gate.rulesJson())
             .put("css", asset("goodgram.css"))
-            .put("tagPeople", JSONArray(currentTag?.people ?: emptyList<String>()))
-            .put("tagTopic", currentTag?.hasTopic ?: false)
         return "window.__GG_CONFIG = $config;\n" + asset("selectors.js") + "\n" + asset("goodgram.js")
     }
 

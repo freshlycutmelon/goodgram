@@ -6,9 +6,8 @@
  *   1. gate:    in-page navigation can't reach the Reels tab or Explore (rules come from Mode.kt)
  *   2. hide:    suggested/sponsored posts in the home feed, and everything after "all caught up"
  *   3. reels:   Reels mode shows only videos; a single reel can't roll into the next one
- *               (inside a tag swiping is allowed, limited to the tag's people unless the
- *               tag has topic reels switched on)
- *   4. profile: adds Edit profile / Following / Followers buttons when Instagram's site
+ *   4. swipe:   on a reel or post, swipe up/down to move through the list it was opened from
+ *   5. profile: adds Edit profile / Following / Followers buttons when Instagram's site
  *               leaves the header off your own profile
  *
  * Nothing here blocks Instagram's own requests or changes what the page can read.
@@ -36,7 +35,10 @@
   var lastClick = 0;
   var redirects = []; // timestamps, to stop a redirect loop if Instagram fights back
 
-  document.addEventListener('click', function () { lastClick = Date.now(); }, true);
+  document.addEventListener('click', function (e) {
+    lastClick = Date.now();
+    try { onItemPageClick(e.target); } catch (err) {}
+  }, true);
 
   function go(target) {
     var now = Date.now();
@@ -55,61 +57,155 @@
     var target = redirectFor(url);
     if (target && target !== url) { go(target); return; }
 
-    // A reel that changes to a different reel without a tap is auto-advance/swipe.
+    // A reel that changes to a different reel without a tap is Instagram's auto-advance: undo it.
+    // (Goodgram's own swipe, below, counts as a tap.)
     var was = previous.match(SEL.reelPath);
     var is = location.pathname.match(SEL.reelPath);
     if (was && is && was[1] !== is[1] && Date.now() - lastClick > 1200) {
-      if (CFG.mode === 'TAG') {
-        // Tags allow swiping. With topic reels switched on, Instagram picks the next reel by
-        // the owner's choice; otherwise a reel by someone outside the tag is sent back.
-        if (!CFG.tagTopic) checkReelAuthor(url, previous);
-      } else {
-        lastUrl = previous;
-        go(previous);
-        return;
-      }
+      lastUrl = previous;
+      go(previous);
+      return;
     }
     scheduleScan(true);
   }
 
-  /* ---------- tags: who made the reel on screen ---------- */
+  /* ---------- 4. swipe: scroll through the list a reel or post was opened from ---------- */
 
-  // The username of the reel in the middle of the screen, or null if it can't be told.
-  // Starts at the video nearest the centre and looks for a profile link inside that one
-  // reel's box (never wider than about one screen, so the bottom bar isn't reached).
-  function reelAuthorOnScreen() {
-    var videos = document.querySelectorAll('video');
-    var mid = window.innerHeight / 2, best = null, bestDist = Infinity;
-    for (var i = 0; i < videos.length; i++) {
-      var r = videos[i].getBoundingClientRect();
-      if (r.height === 0) continue;
-      var d = Math.abs((r.top + r.bottom) / 2 - mid);
-      if (d < bestDist) { bestDist = d; best = videos[i]; }
+  // Instagram's website shows one reel per page with no way to swipe to the next. Goodgram
+  // remembers the reels and posts listed on the page you came from (a profile grid, your feed,
+  // a tag's search grid, a chat) and a swipe up or down on the picture opens the next or
+  // previous one from that list. Nothing outside that list is ever opened.
+
+  var LIST_KEY = 'gg-list';
+  var listStore; // { page: where the list was collected, items: [paths] }
+
+  function itemId(path) { var m = path && path.match(SEL.itemPath); return m ? m[1] : null; }
+
+  function pathOf(link) { return link.host === location.host ? link.pathname : null; }
+
+  function getStore() {
+    if (listStore === undefined) {
+      try { listStore = JSON.parse(sessionStorage.getItem(LIST_KEY)); } catch (e) { listStore = null; }
+      if (!listStore || !listStore.items) listStore = null;
     }
-    var el = best;
-    while (el && el !== document.body) {
-      if (el.getBoundingClientRect().height > window.innerHeight * 1.2) break;
-      var links = el.querySelectorAll('a[href]');
-      for (var j = 0; j < links.length; j++) {
-        var m = links[j].getAttribute('href').match(SEL.profilePath);
-        if (m && SEL.notProfiles.indexOf(m[1]) === -1) return m[1].toLowerCase();
-      }
-      el = el.parentElement;
-    }
-    return null;
+    return listStore;
   }
 
-  function checkReelAuthor(url, fallback) {
-    var tries = 0;
-    (function attempt() {
-      if (location.pathname + location.search !== url) return; // already swiped on
-      var author = reelAuthorOnScreen();
-      if (author) {
-        if ((CFG.tagPeople || []).indexOf(author) === -1) { lastUrl = fallback; go(fallback); }
-        return;
-      }
-      if (++tries < 5) setTimeout(attempt, 600);
-    })();
+  function setStore(store) {
+    listStore = store;
+    try { sessionStorage.setItem(LIST_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  // Adds this page's reels and posts to the list, in the order they were first seen.
+  // fresh = start a new list. Posts Goodgram has hidden are left out.
+  function collectItems(fresh) {
+    var links = document.querySelectorAll(SEL.itemLinks);
+    if (!links.length) return;
+    var store = getStore();
+    var changed = false;
+    if (fresh || !store || store.page !== location.pathname) {
+      store = { page: location.pathname, items: [] };
+      changed = true;
+    }
+    var seen = {}, drop = {};
+    store.items.forEach(function (p) { seen[itemId(p)] = true; });
+    for (var i = 0; i < links.length; i++) {
+      var path = pathOf(links[i]);
+      var id = itemId(path);
+      if (!id) continue;
+      if (links[i].closest('[data-gg-hidden]')) { if (seen[id]) drop[id] = true; continue; }
+      if (seen[id]) continue;
+      seen[id] = true;
+      store.items.push(path);
+      changed = true;
+    }
+    var before = store.items.length;
+    store.items = store.items.filter(function (p) { return !drop[itemId(p)]; }).slice(-400);
+    if (!store.items.length) return; // nothing usable here: keep the list we had
+    if (changed || store.items.length !== before) setStore(store);
+  }
+
+  function indexInList(store, id) {
+    if (!store || !id) return -1;
+    for (var i = 0; i < store.items.length; i++) if (itemId(store.items[i]) === id) return i;
+    return -1;
+  }
+
+  // On a reel/post page, tapping a link to another one that isn't in the current list
+  // (for example "more from this account") starts a new list from this page.
+  function onItemPageClick(target) {
+    if (!itemId(location.pathname)) return;
+    var link = target && target.closest ? target.closest('a[href]') : null;
+    var id = link ? itemId(pathOf(link)) : null;
+    if (id && indexInList(getStore(), id) === -1) collectItems(true);
+  }
+
+  var noteTimer = 0;
+  function note(text) {
+    var el = document.getElementById('gg-note');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'gg-note';
+      el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
+        'padding:6px 14px;border-radius:16px;background:rgba(0,0,0,0.72);color:#fff;font-size:13px;' +
+        'font-family:sans-serif;pointer-events:none;white-space:nowrap;';
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.textContent = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { el.remove(); }, 2400);
+  }
+
+  // The reel or photo itself. Swipes that start anywhere else (caption, comments) just scroll.
+  function onMedia(x, y) {
+    var media = document.querySelectorAll(SEL.swipeMedia);
+    for (var i = 0; i < media.length; i++) {
+      var r = media[i].getBoundingClientRect();
+      if (r.width < window.innerWidth * 0.6 || r.height < 150) continue;
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+    }
+    return false;
+  }
+
+  function step(direction) {
+    var store = getStore();
+    var i = indexInList(store, itemId(location.pathname));
+    if (i === -1) return;
+    var next = store.items[i + direction];
+    if (!next) { note(direction > 0 ? SEL.swipeEnd : SEL.swipeStart); return; }
+    lastClick = Date.now();
+    note((i + direction + 1) + ' / ' + store.items.length);
+    location.replace(next); // replace, so Back returns to the grid, not through every reel
+  }
+
+  var swipeStart = null;
+  document.addEventListener('touchstart', function (e) {
+    swipeStart = null;
+    if (e.touches.length !== 1 || indexInList(getStore(), itemId(location.pathname)) === -1) return;
+    var t = e.touches[0];
+    if (onMedia(t.clientX, t.clientY)) swipeStart = { x: t.clientX, y: t.clientY, at: Date.now() };
+  }, { capture: true, passive: true });
+
+  document.addEventListener('touchend', function (e) {
+    var from = swipeStart;
+    swipeStart = null;
+    if (!from || !e.changedTouches.length) return;
+    var t = e.changedTouches[0];
+    var dy = from.y - t.clientY, dx = from.x - t.clientX;
+    if (Math.abs(dy) < 70 || Math.abs(dy) < Math.abs(dx) * 1.5 || Date.now() - from.at > 800) return;
+    step(dy > 0 ? 1 : -1);
+  }, { capture: true, passive: true });
+
+  // Says "3 / 12" once when a reel from a list opens.
+  var announced = '';
+  function announcePosition() {
+    var path = location.pathname;
+    if (announced === path) return;
+    var store = getStore();
+    var i = indexInList(store, itemId(path));
+    if (i === -1 || !document.body) return;
+    announced = path;
+    note((i + 1) + ' / ' + store.items.length + SEL.swipeHint);
   }
 
   ['pushState', 'replaceState'].forEach(function (name) {
@@ -206,7 +302,7 @@
     }
   }
 
-  /* ---------- 4. own profile buttons ---------- */
+  /* ---------- 5. own profile buttons ---------- */
 
   // Instagram's mobile site sometimes renders your own profile without its header
   // (photo, counts, bio, Edit profile). The pages behind it still work, so link to them.
@@ -299,6 +395,7 @@
       }
       scanPosts();
       hideAppBanner();
+      if (itemId(location.pathname)) announcePosition(); else collectItems(false);
     } catch (e) {}
     pendingRoots = [];
     fullScan = false;

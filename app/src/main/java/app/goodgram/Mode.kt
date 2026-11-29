@@ -67,7 +67,7 @@ enum class Mode(val home: String) {
             DMS -> {
                 rules += Rule("^/direct(/|\\?|$)", null)
                 // Posts and reels that someone sent you can be opened.
-                rules += Rule("^/(p|reel)/", null)
+                rules += Rule("^/([A-Za-z0-9._]+/)?(p|reel)/", null)
                 rules += Rule(".*", home)
             }
             FEED, REELS -> {

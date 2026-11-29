@@ -28,9 +28,6 @@ data class Tag(
 
     fun gate(): Gate {
         val rules = Mode.commonRules(home).toMutableList()
-        // Swiping on from one reel can show the next one as /reels/<id>/. Allow that single-reel
-        // address here (before the Reels-tab block); the bare /reels/ tab stays blocked.
-        rules.add(1, Rule("^/reels/[A-Za-z0-9_-]+/?(\\?|$)", null))
         if (hasTopic) {
             rules += Rule("^/explore/search/keyword(/|\\?|$)", null)
             rules += Rule("^/explore/tags/", null)
@@ -42,7 +39,7 @@ data class Tag(
             rules += Rule("^/($names)(/|\\?|$)", null)          // their profile and its tabs
             rules += Rule("^/stories/($names|highlights)/", null) // their stories
         }
-        rules += Rule("^/(p|reel)/", null) // one post or reel, opened from a grid
+        rules += Rule("^/([A-Za-z0-9._]+/)?(p|reel)/", null) // one post or reel, opened from a grid
         rules += Rule(".*", home)
         return Gate(home, rules)
     }
