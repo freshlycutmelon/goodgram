@@ -92,10 +92,17 @@ lock still applies, so each reel is picked from a grid and does not roll into th
 - Releases are signed with a keystore kept outside the repo, in the `.goodgram` folder of the
   owner's Windows user folder (`goodgram-release.jks`, password in the file beside it). Losing
   that key means existing installs can no longer be updated.
-- Release steps: bump `versionCode`/`versionName` in `app/build.gradle.kts`, set the four
-  `GOODGRAM_KEYSTORE*` / `GOODGRAM_KEY_*` environment variables, run `./gradlew assembleRelease`,
-  copy the APK to `goodgram.apk`, then `gh release create vX.Y.Z goodgram.apk`. The download
-  page always links to the latest release's `goodgram.apk`.
+- There is one public release, `v0.1.0`, and the download page always links to the latest
+  release's `goodgram.apk`. The owner wants that single link, not a new version per update.
+- Release steps (decided 2026-11-29): **test first, then replace.**
+  1. Set the four `GOODGRAM_KEYSTORE*` / `GOODGRAM_KEY_*` environment variables (alias `goodgram`,
+     both passwords are the one in the password file) and run `./gradlew assembleRelease`.
+  2. Copy the APK to `goodgram.apk` and upload it as a test download:
+     `gh release create test goodgram.apk --prerelease` (or `gh release upload test goodgram.apk --clobber`).
+     The public link ignores pre-releases. Give the owner the test link.
+  3. Only after the owner has tested it on the phone and approved: `gh release upload v0.1.0
+     goodgram.apk --clobber`, then `gh release delete test --cleanup-tag`.
+  Same signing key and same `versionCode` reinstall fine over an existing install.
 - `tools/release-workflow.yml` is a ready GitHub Actions build. It is not active: the GitHub
   login on this PC lacks the `workflow` permission needed to push files under
   `.github/workflows/`. To use it, run `gh auth refresh -s workflow`, move the file there and add
