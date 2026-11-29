@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -20,6 +21,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.webkit.WebViewCompat
@@ -34,6 +36,8 @@ import org.json.JSONObject
 class BrowserActivity : Activity() {
 
     private lateinit var mode: Mode
+    private var currentTag: Tag? = null
+    private lateinit var gate: Gate
     private lateinit var webView: WebView
     private lateinit var container: FrameLayout
     private var injectedAtDocumentStart = false
@@ -46,6 +50,11 @@ class BrowserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = runCatching { Mode.valueOf(intent.getStringExtra(Mode.EXTRA) ?: "") }.getOrDefault(Mode.ALL)
+        if (mode == Mode.TAG) {
+            currentTag = TagStore.get(this, intent.getStringExtra(Tag.EXTRA))
+            if (currentTag == null) { finish(); return }
+        }
+        gate = currentTag?.gate() ?: mode.gate
         script = buildScript()
 
         val root = LinearLayout(this).apply {
@@ -53,6 +62,7 @@ class BrowserActivity : Activity() {
             setBackgroundColor(getColor(R.color.bg))
         }
         root.addView(buildTopBar(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        currentTag?.let { root.addView(buildTagRow(it), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))) }
 
         container = FrameLayout(this)
         webView = WebView(this)
@@ -64,8 +74,47 @@ class BrowserActivity : Activity() {
         configureWebView()
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl(Mode.ORIGIN + mode.home)
+            webView.loadUrl(Mode.ORIGIN + gate.home)
         }
+    }
+
+    /** Inside a tag: one button per person (their reels) and one for topic reels. */
+    private fun buildTagRow(tag: Tag): View {
+        val chips = mutableListOf<TextView>()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+        }
+        fun select(chip: TextView) = chips.forEach { styleChip(it, it === chip) }
+        fun addChip(label: String, path: String) {
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                setOnClickListener { select(this); webView.loadUrl(Mode.ORIGIN + path) }
+            }
+            chips += chip
+            row.addView(chip, LinearLayout.LayoutParams(-2, dp(32)).apply { marginEnd = dp(8) })
+        }
+        tag.people.forEach { addChip("@$it", Tag.reelsOf(it)) }
+        if (tag.hasTopic) addChip("🔎 " + tag.topicWords.trim(), tag.topicPath)
+        chips.firstOrNull()?.let { select(it) }
+
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(getColor(R.color.bg))
+            addView(row, FrameLayout.LayoutParams(-2, -1))
+        }
+    }
+
+    private fun styleChip(chip: TextView, selected: Boolean) {
+        chip.background = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setColor(getColor(if (selected) R.color.accent else R.color.surface))
+        }
+        chip.setTextColor(getColor(if (selected) R.color.bg else R.color.text))
     }
 
     private fun buildTopBar(): View {
@@ -84,6 +133,7 @@ class BrowserActivity : Activity() {
                 Mode.FEED -> getString(R.string.mode_feed)
                 Mode.REELS -> getString(R.string.mode_reels)
                 Mode.ALL -> getString(R.string.mode_all)
+                Mode.TAG -> currentTag?.name ?: ""
             }
             setTextColor(getColor(R.color.text_dim))
             textSize = 13f
@@ -132,7 +182,7 @@ class BrowserActivity : Activity() {
 
                 if (isInstagramHost(host)) {
                     if (host != "www.instagram.com" && host != "instagram.com") return false
-                    val target = mode.redirectFor(pathAndQuery(uri)) ?: return false
+                    val target = gate.redirectFor(pathAndQuery(uri)) ?: return false
                     view.loadUrl(Mode.ORIGIN + target)
                     return true
                 }
@@ -202,8 +252,8 @@ class BrowserActivity : Activity() {
     private fun buildScript(): String {
         val config = JSONObject()
             .put("mode", mode.name)
-            .put("home", mode.home)
-            .put("rules", mode.rulesJson())
+            .put("home", gate.home)
+            .put("rules", gate.rulesJson())
             .put("css", asset("goodgram.css"))
         return "window.__GG_CONFIG = $config;\n" + asset("selectors.js") + "\n" + asset("goodgram.js")
     }
@@ -269,8 +319,10 @@ class BrowserActivity : Activity() {
     }
 
     override fun onDestroy() {
-        container.removeAllViews()
-        webView.destroy()
+        if (::webView.isInitialized) { // not set if a deleted tag was opened
+            container.removeAllViews()
+            webView.destroy()
+        }
         super.onDestroy()
     }
 

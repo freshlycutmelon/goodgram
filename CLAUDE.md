@@ -23,11 +23,18 @@ Releases are built on this PC and uploaded with `gh release create` (see Publish
 
 ## How it works
 
-- `StartActivity`: "What are you here for?" screen, opens `BrowserActivity` with a `Mode`.
-- `Mode.kt`: DMS / FEED / REELS / ALL. Each mode has an ordered list of `Rule(pattern, redirect)`
-  matched against path+query; first match wins, `redirect == null` means allowed. **Single source
-  of truth for navigation**: used natively for full page loads and passed as JSON to the page
-  script for in-page (pushState) navigation.
+- `StartActivity`: "What are you here for?" screen, opens `BrowserActivity` with a `Mode`, and
+  lists the user's tags below the modes (plus "Add a tag").
+- `Mode.kt`: DMS / FEED / REELS / ALL / TAG. Each builds a `Gate`: an ordered list of
+  `Rule(pattern, redirect)` matched against path+query; first match wins, `redirect == null` means
+  allowed. **Single source of truth for navigation**: used natively for full page loads and passed
+  as JSON to the page script for in-page (pushState) navigation.
+- `Tag.kt`: a tag = name + hand-picked usernames + optional topic search words, saved on the phone
+  (`TagStore`, SharedPreferences). `Tag.gate()` allows only those people's pages and stories,
+  single posts/reels, and (topic on) Instagram's keyword search page
+  `/explore/search/keyword/?q=...` and `/explore/tags/`. Everything else goes back to the tag's
+  first page. `BrowserActivity` shows a row of buttons (one per person = their `/<user>/reels/`
+  tab, one 🔎 for the topic). `TagEditActivity` is the add/edit screen.
 - `BrowserActivity`: WebView setup, injects one script at document start
   (`__GG_CONFIG` + `selectors.js` + `goodgram.js`), file picker for uploads, external links open
   in the system browser.
@@ -45,6 +52,11 @@ Keep Instagram as it is. Only remove the Reels icon/tab and content from account
 does not follow. **No tracker blocking and no privacy overrides** (both were built, then removed
 at the owner's request). Hiding must be narrow: only whole `article` posts in the home feed.
 A wider text rule once looked like it broke the profile page; do not bring wide rules back.
+
+Tags (decided 2026-11-29, public for everyone): inside a tag you see only the people you picked,
+followed or not. A per-tag switch "Also show reels from people I don't follow" opens Instagram's
+search for chosen words, so Instagram picks those reels. That is opt-in per tag; the single-reel
+lock still applies, so each reel is picked from a grid and does not roll into the next.
 
 ## Things to know
 
@@ -67,7 +79,8 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
 - Tested on a real phone: start screen, login, Everything mode, search, own-profile buttons,
   upload button present, suggested and ad posts hidden in the home feed.
   Not yet checked: "all caught up" cut-off, Feed mode, Reels mode filter, single-reel lock,
-  actually posting a photo or reel through the upload button.
+  actually posting a photo or reel through the upload button, and all of tags (built without the
+  phone; whether `/explore/search/keyword/?q=` works on the mobile site is a guess).
 - Debugging on the phone: the debug build's WebView can be inspected over USB with
   `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and the DevTools protocol.
 - Writing Kotlin files through a shell heredoc mangles backslashes; use the Write tool.
@@ -93,5 +106,5 @@ A wider text rule once looked like it broke the profile page; do not bring wide 
 ## Planned, not built
 
 - Reels as a pick-first grid instead of a stream (removes the "what's next" surprise).
-- Tag modes (group followed accounts into "Gym time", "Intellect" and so on).
+- "Add to tag" button on a profile page, so usernames don't have to be typed.
 - Time budgets, hiding like counts, grayscale.

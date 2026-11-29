@@ -24,9 +24,10 @@ a[href^="/explore/people/"] {
   pointer-events: none !important;
 }
 
-/* Feed and Reels modes: no route into messages. */
+/* Feed and Reels modes and tags: no route into messages. */
 html[data-gg-mode="FEED"] a[href^="/direct/"],
-html[data-gg-mode="REELS"] a[href^="/direct/"] {
+html[data-gg-mode="REELS"] a[href^="/direct/"],
+html[data-gg-mode="TAG"] a[href^="/direct/"] {
   display: none !important;
 }
 
