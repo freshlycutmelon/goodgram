@@ -37,28 +37,8 @@
 
   document.addEventListener('click', function (e) {
     lastClick = Date.now();
-    try {
-      if (openInViewer(e)) return;
-      onItemPageClick(e.target);
-    } catch (err) {}
+    try { onItemPageClick(e.target); } catch (err) {}
   }, true);
-
-  // Topic tags only (the owner's choice): a tapped reel opens in Instagram's own full-screen
-  // viewer, /reels/<id>/, which scrolls smoothly into more reels that Instagram picks.
-  // On the topic's search grid every item is a reel; elsewhere only /reel/ links count,
-  // so photo posts still open normally.
-  function openInViewer(e) {
-    if (!CFG.tagTopic) return false;
-    var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!link || link.host !== location.host) return false;
-    var onGrid = SEL.topicGridPath.test(location.pathname);
-    var m = link.pathname.match(onGrid ? SEL.itemPath : SEL.reelPath);
-    if (!m) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    location.assign('/reels/' + m[1] + '/');
-    return true;
-  }
 
   function go(target) {
     var now = Date.now();
@@ -95,7 +75,59 @@
   // remembers the reels and posts listed on the page you came from (a profile grid, your feed,
   // a tag's search grid, a chat) and a swipe up or down on the picture opens the next or
   // previous one from that list. Nothing outside that list is ever opened.
+  //
+  // To make the swipe feel instant, the app opens the next reel's page ahead of time in a
+  // second, hidden WebView (window.GGNative, see BrowserActivity). That page is "held":
+  // paused and silent until the swipe that shows it.
 
+  var NATIVE = window.GGNative;
+  var held = false;
+  if (location.hash === SEL.preloadMark) {
+    try { held = !!NATIVE && !NATIVE.isFront(); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+  }
+
+  function holdVideos() {
+    var videos = document.querySelectorAll('video');
+    for (var i = 0; i < videos.length; i++) {
+      var v = videos[i];
+      if (!v.hasAttribute('data-gg-muted')) v.setAttribute('data-gg-muted', v.muted ? '1' : '0');
+      v.muted = true;
+      if (!v.paused) v.pause();
+    }
+  }
+  var holdTimer = held ? setInterval(holdVideos, 150) : 0;
+
+  window.__ggHold = function () {
+    held = true;
+    if (!holdTimer) holdTimer = setInterval(holdVideos, 150);
+    holdVideos();
+  };
+
+  // Called by the app when a swipe brings this page on screen.
+  window.__ggActivate = function () {
+    held = false;
+    clearInterval(holdTimer);
+    holdTimer = 0;
+    var videos = document.querySelectorAll('video');
+    var started = false;
+    for (var i = 0; i < videos.length; i++) {
+      var v = videos[i];
+      var was = v.getAttribute('data-gg-muted');
+      if (was !== null) { v.muted = was === '1'; v.removeAttribute('data-gg-muted'); }
+      if (started || v.getBoundingClientRect().height < 150) continue;
+      started = true;
+      try {
+        v.currentTime = 0;
+        var playing = v.play();
+        if (playing && playing.catch) playing.catch(function () {});
+      } catch (e) {}
+    }
+    announced = '';
+    announcePosition();
+  };
+
+  // Kept in localStorage (not sessionStorage) because both WebViews must see the same list.
   var LIST_KEY = 'gg-list';
   var listStore; // { page: where the list was collected, items: [paths] }
 
@@ -105,7 +137,7 @@
 
   function getStore() {
     if (listStore === undefined) {
-      try { listStore = JSON.parse(sessionStorage.getItem(LIST_KEY)); } catch (e) { listStore = null; }
+      try { listStore = JSON.parse(localStorage.getItem(LIST_KEY)); } catch (e) { listStore = null; }
       if (!listStore || !listStore.items) listStore = null;
     }
     return listStore;
@@ -113,7 +145,7 @@
 
   function setStore(store) {
     listStore = store;
-    try { sessionStorage.setItem(LIST_KEY, JSON.stringify(store)); } catch (e) {}
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(store)); } catch (e) {}
   }
 
   // Adds this page's reels and posts to the list, in the order they were first seen.
@@ -122,9 +154,10 @@
     var links = document.querySelectorAll(SEL.itemLinks);
     if (!links.length) return;
     var store = getStore();
+    var here = location.pathname + location.search;
     var changed = false;
-    if (fresh || !store || store.page !== location.pathname) {
-      store = { page: location.pathname, items: [] };
+    if (fresh || !store || store.page !== here) {
+      store = { page: here, items: [] };
       changed = true;
     }
     var seen = {}, drop = {};
@@ -194,6 +227,8 @@
     var next = store.items[i + direction];
     if (!next) { note(direction > 0 ? SEL.swipeEnd : SEL.swipeStart); return; }
     lastClick = Date.now();
+    // If the app already opened the next reel ahead of time, it just switches to it.
+    if (direction > 0 && NATIVE) { try { if (NATIVE.advance(next)) return; } catch (e) {} }
     note((i + direction + 1) + ' / ' + store.items.length);
     location.replace(next); // replace, so Back returns to the grid, not through every reel
   }
@@ -220,12 +255,21 @@
   var announced = '';
   function announcePosition() {
     var path = location.pathname;
-    if (announced === path) return;
+    if (held || announced === path) return;
     var store = getStore();
     var i = indexInList(store, itemId(path));
     if (i === -1 || !document.body) return;
     announced = path;
     note((i + 1) + ' / ' + store.items.length + SEL.swipeHint);
+
+    // Ask the app to open the next reel ahead of time, once this one has had a moment to load.
+    var next = store.items[i + 1];
+    if (next && NATIVE) {
+      setTimeout(function () {
+        if (held || location.pathname !== path) return;
+        try { NATIVE.preload(next, store.page); } catch (e) {}
+      }, 1200);
+    }
   }
 
   ['pushState', 'replaceState'].forEach(function (name) {

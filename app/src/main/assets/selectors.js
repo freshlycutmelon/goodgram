@@ -60,6 +60,6 @@ window.GG_SELECTORS = {
   swipeEnd: 'End of the list. Go back to load more.',
   swipeStart: 'This is the first one.',
 
-  // Topic tags: the search results grid. Everything in it is a reel, linked as /p/<id>/.
-  topicGridPath: /^\/explore\/search\/keyword/,
+  // BrowserActivity adds this to the address of a reel it opens ahead of time.
+  preloadMark: '#gg-preload',
 };
