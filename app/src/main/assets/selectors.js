@@ -59,7 +59,10 @@ window.GG_SELECTORS = {
   swipeHint: '  ·  swipe up for next',
   swipeEnd: 'End of the list. Go back to load more.',
   swipeStart: 'This is the first one.',
+  // A swipe that starts off the reel counts only if the page can scroll less than this (px).
+  swipeRoom: 160,
 
-  // BrowserActivity adds this to the address of a reel it opens ahead of time.
-  preloadMark: '#gg-preload',
+  // Instagram's sound button on a reel: the icon inside it says which state it is in.
+  soundOffIcon: 'svg[aria-label="Audio is muted"]',
+  soundOnIcon: 'svg[aria-label="Audio is playing"]',
 };
