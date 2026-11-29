@@ -64,8 +64,16 @@ feed it keeps the list of reel/post links seen there (`sessionStorage` key `gg-l
 posts left out), and on a reel/post page a swipe up/down that starts on the video or photo
 opens the next/previous one from that list with `location.replace` (a full page load, so Back
 returns to the grid). A first attempt that only lifted the single-reel lock inside tags did
-nothing on the phone and was removed. Logic was tested against a fake page only; not yet
-checked on the phone.
+nothing on the phone and was removed. Checked on the phone in a topic grid: up, down and Back
+all work.
+
+Topic tags are the one exception (owner's choice, 2026-11-29): there a tapped reel opens in
+Instagram's own full-screen viewer, `/reels/<id>/` (works with the `/p/<id>/` ids the search
+grid uses). It scrolls smoothly but is Instagram's general stream: on the phone 3 of 4 swipes
+were unrelated strangers and 1 was an ad. The owner saw that and chose it for topic tags only.
+`Tag.gate()` allows `/reels/<id>/` only when the topic switch is on; the bare `/reels/` tab is
+blocked everywhere. `openInViewer` in `goodgram.js` does the redirect on tap. Checked on the
+phone: opens, scrolls, Back returns to the grid.
 
 ## Things to know
 
@@ -89,8 +97,11 @@ checked on the phone.
 - Tested on a real phone: start screen, login, Everything mode, search, own-profile buttons,
   upload button present, suggested and ad posts hidden in the home feed.
   Not yet checked: "all caught up" cut-off, Feed mode, Reels mode filter, single-reel lock,
-  actually posting a photo or reel through the upload button, and all of tags (built without the
-  phone; whether `/explore/search/keyword/?q=` works on the mobile site is a guess).
+  actually posting a photo or reel through the upload button, people buttons in tags, and
+  swiping in Feed/Reels/Everything. Tags with a topic (`/explore/search/keyword/?q=`) do work.
+- To look inside the page with the release-signed app on the owner's phone (keeps the login):
+  temporarily add `WebView.setWebContentsDebuggingEnabled(true)`, build release, `adb install -r`,
+  then forward the devtools socket as below. Remove the line before committing.
 - Debugging on the phone: the debug build's WebView can be inspected over USB with
   `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and the DevTools protocol.
 - Writing Kotlin files through a shell heredoc mangles backslashes; use the Write tool.

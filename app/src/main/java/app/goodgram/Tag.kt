@@ -29,6 +29,10 @@ data class Tag(
     fun gate(): Gate {
         val rules = Mode.commonRules(home).toMutableList()
         if (hasTopic) {
+            // The owner's choice for topic tags: a reel opens in Instagram's own full-screen
+            // viewer (/reels/<id>/), which scrolls on into reels Instagram picks. This rule sits
+            // before the Reels-tab block; the bare /reels/ tab itself stays blocked.
+            rules.add(1, Rule("^/reels/[A-Za-z0-9_-]+/?(\\?|$)", null))
             rules += Rule("^/explore/search/keyword(/|\\?|$)", null)
             rules += Rule("^/explore/tags/", null)
         }

@@ -255,6 +255,7 @@ class BrowserActivity : Activity() {
             .put("home", gate.home)
             .put("rules", gate.rulesJson())
             .put("css", asset("goodgram.css"))
+            .put("tagTopic", currentTag?.hasTopic ?: false)
         return "window.__GG_CONFIG = $config;\n" + asset("selectors.js") + "\n" + asset("goodgram.js")
     }
 

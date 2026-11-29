@@ -37,8 +37,28 @@
 
   document.addEventListener('click', function (e) {
     lastClick = Date.now();
-    try { onItemPageClick(e.target); } catch (err) {}
+    try {
+      if (openInViewer(e)) return;
+      onItemPageClick(e.target);
+    } catch (err) {}
   }, true);
+
+  // Topic tags only (the owner's choice): a tapped reel opens in Instagram's own full-screen
+  // viewer, /reels/<id>/, which scrolls smoothly into more reels that Instagram picks.
+  // On the topic's search grid every item is a reel; elsewhere only /reel/ links count,
+  // so photo posts still open normally.
+  function openInViewer(e) {
+    if (!CFG.tagTopic) return false;
+    var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!link || link.host !== location.host) return false;
+    var onGrid = SEL.topicGridPath.test(location.pathname);
+    var m = link.pathname.match(onGrid ? SEL.itemPath : SEL.reelPath);
+    if (!m) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    location.assign('/reels/' + m[1] + '/');
+    return true;
+  }
 
   function go(target) {
     var now = Date.now();
